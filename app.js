@@ -45,6 +45,10 @@
 
   const CRM_SOURCE = 'Prestige 150 Web 2';
 
+  // Email copy of every enquiry via FormSubmit (runs alongside the CRM,
+  // never blocks or changes it).
+  const EMAIL_ENDPOINT = 'https://formsubmit.co/ajax/rajiv.legivista@gmail.com';
+
   // Contact numbers with country code.
   const PHONE_NUMBER = '917417412100';
   const WHATSAPP_NUMBER = '917417412100';
@@ -802,6 +806,40 @@
   // endpoint with the same payload, then goes to the thank-you page.
   const LEAD_SUBMITTED_KEY = 'prestige150-lead-submitted';
 
+  // Sends the same lead to email. Errors are swallowed so the CRM flow
+  // is never affected. keepalive lets it finish during the redirect.
+  const sendLeadEmail = (payload) => {
+    try {
+      const data = new FormData();
+      data.append('_subject', `New Enquiry: ${payload.name} - ${payload.projectName}`);
+      data.append('_template', 'table');
+      data.append('_captcha', 'false');
+      if (payload.email) data.append('_replyto', payload.email);
+      data.append('Name', payload.name);
+      data.append('Phone', payload.phone);
+      data.append('Email', payload.email || '-');
+      data.append('Interest', payload.interest);
+      data.append('Project', payload.projectName);
+      data.append('Source', payload.source);
+      data.append('Page URL', payload.page_url);
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
+        .forEach((key) => { if (payload[key]) data.append(key, payload[key]); });
+      data.append('Submitted At', new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }));
+
+      return fetch(EMAIL_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: data,
+        keepalive: true
+      }).catch((error) => {
+        console.warn('Lead email copy failed:', error);
+      });
+    } catch (error) {
+      console.warn('Lead email copy failed:', error);
+      return Promise.resolve();
+    }
+  };
+
   const handleLeadSubmit = async (event) => {
 
     event.preventDefault();
@@ -869,6 +907,9 @@
       ...getTrackingData()
     };
 
+    // Email copy runs in parallel; it does not wait for or affect the CRM.
+    const emailSent = sendLeadEmail(payload);
+
     try {
 
       const response = await fetch(LEAD_ENDPOINT, {
@@ -925,7 +966,12 @@
         if (pageUrl) pageUrl.value = window.location.href;
       }
 
-      // Go to the thank-you page.
+      // Give the email copy up to 3s to finish, then go to the thank-you page.
+      await Promise.race([
+        emailSent,
+        new Promise((resolve) => setTimeout(resolve, 3000))
+      ]);
+
       window.location.href = 'thank-you/';
 
     } catch (error) {
