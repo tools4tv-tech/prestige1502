@@ -47,7 +47,7 @@
 
   // Email copy of every enquiry via FormSubmit (runs alongside the CRM,
   // never blocks or changes it).
-  const EMAIL_ENDPOINT = 'https://formsubmit.co/ajax/rajiv.legivista@gmail.com';
+  const EMAIL_ENDPOINT = 'https://formsubmit.co/ajax/054001a1af8d7937cdefc45f311c30d2';
 
   // Contact numbers with country code.
   const PHONE_NUMBER = '917417412100';
