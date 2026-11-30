@@ -7099,3 +7099,23 @@ textarea {
     font-size: 21px;
   }
 }
+
+/* "On request" price buttons: open the enquiry form */
+.price-request {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .18em;
+  white-space: nowrap;
+}
+.price-request span { font-size: .6em; vertical-align: .35em; }
+.price-request:hover,
+.price-request:focus-visible { opacity: .8; }
+.price-request:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px; }
