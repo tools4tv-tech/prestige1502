@@ -287,6 +287,92 @@ module.exports = async function handler(req, res) {
       leadId: leadId || null
     });
 
+
+    // ----------------------------------------
+    // 11. Send lead to Privyr CRM
+    // ----------------------------------------
+
+    const PRIVYR_WEBHOOK_URL = process.env.PRIVYR_WEBHOOK_URL;
+
+    if (PRIVYR_WEBHOOK_URL) {
+      const privyrPayload = {
+        name: name,
+        phone: phone,
+        display_name: "Prestige Sector 150 Noida",
+        other_fields: {
+          "Project": "Prestige Sector 150 Noida",
+          "Campaign": "Prestige 150 Web 2",
+          "Lead Source": "Prestige 150 Web 2",
+          "Interested In": interest
+        }
+      };
+
+      if (email) {
+        privyrPayload.email = email;
+      }
+
+      if (pageUrl) {
+        privyrPayload.other_fields["Landing Page URL"] = pageUrl;
+      }
+
+      trackingFields.forEach(([key, label]) => {
+        const value = String(body[key] || "")
+          .trim()
+          .slice(0, 250);
+
+        if (value) {
+          privyrPayload.other_fields[label] = value;
+        }
+      });
+
+      const privyrController = new AbortController();
+
+      const privyrTimeout = setTimeout(() => {
+        privyrController.abort();
+      }, 8000);
+
+      try {
+        const privyrResponse = await fetch(PRIVYR_WEBHOOK_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          },
+          body: JSON.stringify(privyrPayload),
+          signal: privyrController.signal,
+          cache: "no-store"
+        });
+
+        const privyrResult = await privyrResponse.json().catch(() => ({}));
+
+        if (
+          privyrResponse.ok &&
+          privyrResult.success === true
+        ) {
+          console.log("Privyr lead received:", {
+            leadId: privyrResult.lead_id || null
+          });
+        } else {
+          console.error("Privyr lead submission failed:", {
+            status: privyrResponse.status
+          });
+        }
+
+      } catch (privyrError) {
+        console.error("Privyr integration error:", {
+          message: privyrError.name === "AbortError"
+            ? "Request timed out"
+            : "Webhook request failed"
+        });
+
+      } finally {
+        clearTimeout(privyrTimeout);
+      }
+    } else {
+      console.warn("PRIVYR_WEBHOOK_URL is not configured");
+    }
+
+
     return res.status(200).json({
       success: true,
       message: "Enquiry submitted successfully.",
